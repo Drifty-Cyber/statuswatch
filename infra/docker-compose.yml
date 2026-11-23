@@ -1,0 +1,78 @@
+# Local stack: docker compose -f infra/docker-compose.yml up --build
+# Secrets come from infra/.env (copy infra/.env.example); nothing secret is committed.
+name: statuswatch
+
+x-api: &api
+  build:
+    context: ../api
+    dockerfile: ../infra/api.Dockerfile
+  env_file: .env
+  environment:
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: 5432
+    DB_DATABASE: statuswatch
+    DB_USERNAME: statuswatch
+    REDIS_HOST: redis
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: redis
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    WEB_URL: http://localhost:3000
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: statuswatch
+      POSTGRES_USER: statuswatch
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U statuswatch"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]
+
+  api:
+    <<: *api
+    command: ["sh", "-c", "php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"]
+    ports: ["8000:8000"]
+
+  scheduler:
+    <<: *api
+    command: ["php", "artisan", "schedule:work"]
+
+  # Check workers scale horizontally: docker compose up --scale checks=4
+  checks:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "redis", "--queue=checks", "--sleep=1", "--max-time=3600"]
+
+  alerts:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "redis", "--queue=alerts,default", "--sleep=1", "--tries=3", "--max-time=3600"]
+
+  web:
+    build:
+      context: ../web
+      dockerfile: ../infra/web.Dockerfile
+    environment:
+      STATUSWATCH_API_URL: http://api:8000/api
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

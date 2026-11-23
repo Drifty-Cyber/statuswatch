@@ -1,0 +1,20 @@
+# ADR 0006: Confirmed incidents and flap suppression
+
+Status: accepted (M3)
+
+## Context
+
+A single failed request is usually noise: a packet drop, a deploy, a slow GC pause. Alerting on it trains people to ignore alerts. Targets that bounce between up and down produce alert storms.
+
+## Decision
+
+- Each check result updates `consecutive_failures` and `consecutive_successes` on the monitor inside a row lock (`SELECT ... FOR UPDATE`), so a scheduled check and a confirmation cannot race.
+- When failures reach `failure_threshold` (default 2) the runner dispatches one immediate confirmation check. Only a failed confirmation flips the monitor to `down` and opens an incident. A passing confirmation resets the failure count.
+- Recovery needs `recovery_threshold` (default 2) consecutive successes; it flips the monitor to `up`, resolves the open automatic incident and appends a timeline entry.
+- Every up/down transition is written to `state_changes`. A monitor is flapping when it has at least `FLAP_THRESHOLD` (default 4) transitions in a 30-minute window. A flapping monitor gets one "flapping" timeline entry and alert; further open and resolve alerts are suppressed (incidents still open and resolve so the status page stays truthful). The flag clears after a quiet window with no transitions.
+- Checks inside an active maintenance window are recorded but never open incidents or alert.
+
+## Consequences
+
+- Minimum time to alert is roughly threshold times interval plus one confirmation round trip, a deliberate trade for fewer false pages.
+- The confirmation check costs one extra request per failure streak, not per failure.
