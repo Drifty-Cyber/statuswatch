@@ -133,7 +133,7 @@ final class TargetGuard
 
         // Shorthand or encoded IPv4 forms (2130706433, 0x7f.1, 127.1, 0177.0.0.1) are parsed
         // by some clients as loopback. Only canonical dotted quads are accepted as literals.
-        if (preg_match('/^[0-9a-fx.]+$/', $host) && preg_match('/^[0-9x.]+$/', $host)) {
+        if (preg_match('/^(0x[0-9a-f]*|[0-9]+)(\.(0x[0-9a-f]*|[0-9]*))*$/', $host)) {
             throw new BlockedTarget('Numeric host names must be written as a standard IP address.');
         }
 

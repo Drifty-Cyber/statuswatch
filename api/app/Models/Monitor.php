@@ -42,7 +42,7 @@ class Monitor extends Model
     {
         static::created(function (Monitor $monitor) {
             // Stable per-monitor offset so monitors spread across their interval (ADR 0004).
-            $monitor->forceFill(['jitter_offset_ms' => self::jitterFor($monitor->id, $monitor->interval_seconds)])->saveQuietly();
+            $monitor->forceFill(['jitter_offset_ms' => self::jitterFor($monitor->id, (int) ($monitor->interval_seconds ?? 60))])->saveQuietly();
         });
     }
 

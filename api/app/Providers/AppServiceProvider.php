@@ -23,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(Resolver::class),
             (bool) config('statuswatch.allow_private_networks'),
         ));
+        $this->app->bind(Prober::class, NetworkProber::class);
     }
 
     public function boot(): void
