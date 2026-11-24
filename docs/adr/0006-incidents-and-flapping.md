@@ -12,7 +12,9 @@ A single failed request is usually noise: a packet drop, a deploy, a slow GC pau
 - When failures reach `failure_threshold` (default 2) the runner dispatches one immediate confirmation check. Only a failed confirmation flips the monitor to `down` and opens an incident. A passing confirmation resets the failure count.
 - Recovery needs `recovery_threshold` (default 2) consecutive successes; it flips the monitor to `up`, resolves the open automatic incident and appends a timeline entry.
 - Every up/down transition is written to `state_changes`. A monitor is flapping when it has at least `FLAP_THRESHOLD` (default 4) transitions in a 30-minute window. A flapping monitor gets one "flapping" timeline entry and alert; further open and resolve alerts are suppressed (incidents still open and resolve so the status page stays truthful). The flag clears after a quiet window with no transitions.
-- Checks inside an active maintenance window are recorded but never open incidents or alert.
+- The first result of a new monitor (pending to up or down) is not a state change and does not count towards flapping.
+- Checks inside an active maintenance window are recorded but never open incidents or alert. Recovery still works during a window.
+- Admins can post updates on any incident and resolve it by hand. Resolving an automatic incident while the target is still down does not reopen it; a new incident opens after the next recovery and confirmed failure.
 
 ## Consequences
 

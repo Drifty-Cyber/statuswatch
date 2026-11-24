@@ -24,6 +24,17 @@ class AlertSender
         };
     }
 
+    public function sendTest(AlertChannel $channel, Organization $organization): void
+    {
+        $text = "Test alert from Statuswatch for {$organization->name}. If you can read this, the channel works.";
+
+        match ($channel->type) {
+            'email' => Mail::raw($text, fn ($m) => $m->to((string) $channel->config['email'])->subject('[TEST] Statuswatch alert channel')),
+            'slack' => $this->slack((string) ($channel->config['webhook_url'] ?? ''), ['text' => str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $text)]),
+            default => throw new InvalidArgumentException('Unknown channel type.'),
+        };
+    }
+
     public static function isSlackWebhook(string $url): bool
     {
         return str_starts_with($url, self::SLACK_PREFIX)

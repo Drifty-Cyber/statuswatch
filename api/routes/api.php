@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AlertChannelController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\TeamController;
@@ -24,6 +26,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/members', [TeamController::class, 'members']);
 
+        Route::get('/incidents', [IncidentController::class, 'index']);
+        Route::get('/incidents/{incident}', [IncidentController::class, 'show']);
+
+        Route::get('/alert-channels', [AlertChannelController::class, 'index']);
+        Route::post('/alert-channels/{channel}/test', [AlertChannelController::class, 'test'])->middleware(['role:admin', 'throttle:alert-test']);
+
         Route::middleware(['role:admin', 'throttle:tenant-writes'])->group(function () {
             Route::patch('/', [OrganizationController::class, 'update']);
 
@@ -32,6 +40,13 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('/monitors/{monitor}', [MonitorController::class, 'destroy']);
             Route::post('/monitors/{monitor}/pause', [MonitorController::class, 'pause']);
             Route::post('/monitors/{monitor}/resume', [MonitorController::class, 'resume']);
+
+            Route::post('/incidents', [IncidentController::class, 'store']);
+            Route::post('/incidents/{incident}/updates', [IncidentController::class, 'addUpdate']);
+
+            Route::post('/alert-channels', [AlertChannelController::class, 'store']);
+            Route::patch('/alert-channels/{channel}', [AlertChannelController::class, 'update']);
+            Route::delete('/alert-channels/{channel}', [AlertChannelController::class, 'destroy']);
         });
 
         Route::post('/monitors/{monitor}/check', [MonitorController::class, 'checkNow'])->middleware(['role:admin', 'throttle:check-now']);

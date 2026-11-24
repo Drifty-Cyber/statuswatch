@@ -115,6 +115,6 @@ Raw `check_results` grow at up to 2,880 rows per monitor per day. An hourly job 
 - [x] M0: repo skeleton, PLAN, ADRs, Laravel and Next.js apps, CI, Docker Compose
 - [x] M1: auth, organisations, memberships and invitations, tenancy, monitors CRUD with SSRF guard
 - [x] M2: dispatcher and check runners (HTTP, keyword, TCP), check results, rollups and retention
-- [ ] M3: incidents with confirmation, recovery and timeline, flapping detection, alert channels and deliveries
+- [x] M3: incidents with confirmation, recovery and timeline, flapping detection, alert channels and deliveries
 - [ ] M4: public status page API and page, manual incidents, maintenance windows, dashboard with charts
 - [ ] M5: hardening (rate-limit tests, security headers), README, final pass
