@@ -33,8 +33,8 @@ return new class extends Migration
             $table->unsignedInteger('consecutive_failures')->default(0);
             $table->unsignedInteger('consecutive_successes')->default(0);
             $table->unsignedInteger('jitter_offset_ms')->default(0);
-            $table->timestampTz('next_check_at')->nullable();
-            $table->timestampTz('claimed_until')->nullable();
+            $table->timestampTz('next_check_at', 3)->nullable();
+            $table->timestampTz('claimed_until', 3)->nullable();
             $table->timestampTz('last_checked_at')->nullable();
             $table->unsignedInteger('last_response_ms')->nullable();
             $table->string('last_error', 255)->nullable();
@@ -50,7 +50,7 @@ return new class extends Migration
             $table->foreignId('monitor_id')->constrained()->cascadeOnDelete();
             $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
             $table->timestampTz('checked_at');
-            $table->timestampTz('scheduled_for')->nullable();
+            $table->timestampTz('scheduled_for', 3)->nullable();
             $table->boolean('ok');
             $table->unsignedSmallInteger('status_code')->nullable();
             $table->unsignedInteger('response_time_ms')->nullable();

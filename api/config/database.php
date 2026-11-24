@@ -97,6 +97,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // timestamptz values are written without an offset; the session must agree with PHP (UTC).
+            'timezone' => 'UTC',
         ],
 
         'sqlsrv' => [

@@ -9,7 +9,7 @@ The portfolio goal is to show senior-level handling of scheduling at scale, flap
 | Layer | Choice |
 |---|---|
 | API | Laravel 13, PHP 8.4, PostgreSQL |
-| Queues and cache | Redis, Laravel Horizon (separate `checks`, `alerts` and `default` queues) |
+| Queues and cache | Redis, plain `queue:work` workers per queue (`checks`, `alerts`, `default`); Horizon needs pcntl, which local Windows PHP lacks, so it is optional in Docker |
 | Web (dashboard and status pages) | Next.js 16, TypeScript |
 | Charts | Hand-rolled SVG (no chart dependency; uptime bars and response-time sparklines) |
 | Infra | Docker Compose locally, GitHub Actions CI |
@@ -112,9 +112,9 @@ Raw `check_results` grow at up to 2,880 rows per monitor per day. An hourly job 
 
 ## Milestones
 
-- [ ] M0: repo skeleton, PLAN, ADRs, Laravel and Next.js apps, CI, Docker Compose
-- [ ] M1: auth, organisations, memberships and invitations, tenancy, monitors CRUD with SSRF guard
-- [ ] M2: dispatcher and check runners (HTTP, keyword, TCP), check results, rollups and retention
+- [x] M0: repo skeleton, PLAN, ADRs, Laravel and Next.js apps, CI, Docker Compose
+- [x] M1: auth, organisations, memberships and invitations, tenancy, monitors CRUD with SSRF guard
+- [x] M2: dispatcher and check runners (HTTP, keyword, TCP), check results, rollups and retention
 - [ ] M3: incidents with confirmation, recovery and timeline, flapping detection, alert channels and deliveries
 - [ ] M4: public status page API and page, manual incidents, maintenance windows, dashboard with charts
 - [ ] M5: hardening (rate-limit tests, security headers), README, final pass

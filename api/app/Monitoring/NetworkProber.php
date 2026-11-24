@@ -82,20 +82,28 @@ class NetworkProber implements Prober
     {
         $method = $monitor->type === 'keyword' ? 'GET' : strtoupper($monitor->method ?: 'GET');
 
-        return Http::withOptions([
+        return Http::withOptions(self::requestOptions($target, $monitor->type === 'keyword'))
+            ->withUserAgent((string) config('statuswatch.checks.user_agent'))
+            ->connectTimeout(min(10, $timeout))
+            ->timeout($timeout)
+            ->send($method, (string) $target->url);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function requestOptions(VettedTarget $target, bool $stream): array
+    {
+        return [
             'allow_redirects' => false,
             'http_errors' => false,
-            'stream' => $monitor->type === 'keyword',
+            'stream' => $stream,
             'curl' => [
                 // Pin the host to the address the guard approved: no second DNS lookup.
                 CURLOPT_RESOLVE => [$target->curlResolve()],
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             ],
-        ])
-            ->withUserAgent((string) config('statuswatch.checks.user_agent'))
-            ->connectTimeout(min(10, $timeout))
-            ->timeout($timeout)
-            ->send($method, (string) $target->url);
+        ];
     }
 
     private function readBody(Response $response): string
