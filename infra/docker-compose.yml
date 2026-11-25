@@ -50,7 +50,9 @@ services:
   api:
     <<: *api
     command: ["sh", "-c", "php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"]
-    ports: ["8000:8000"]
+    # Not published: only the web container talks to the API. The API trusts X-Forwarded-For
+    # (TRUSTED_PROXIES) for per-IP rate limits, which is only safe while nobody else can reach it.
+    expose: ["8000"]
 
   scheduler:
     <<: *api

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\RequireRole;
+use App\Http\Middleware\SecurityHeaders;
 use App\Support\Tenancy\MissingTenantContext;
 use App\Support\Tenancy\ResolveTenant;
 use Illuminate\Foundation\Application;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveTenant::class);
 
         $middleware->throttleApi('api');
+        $middleware->append(SecurityHeaders::class);
 
         // Only the Next.js server talks to the API; trust its forwarded client IP for rate limits.
         $middleware->trustProxies(at: explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1')));

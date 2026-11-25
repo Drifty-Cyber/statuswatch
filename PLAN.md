@@ -117,4 +117,4 @@ Raw `check_results` grow at up to 2,880 rows per monitor per day. An hourly job 
 - [x] M2: dispatcher and check runners (HTTP, keyword, TCP), check results, rollups and retention
 - [x] M3: incidents with confirmation, recovery and timeline, flapping detection, alert channels and deliveries
 - [x] M4: public status page API and page, manual incidents, maintenance windows, dashboard with charts
-- [ ] M5: hardening (rate-limit tests, security headers), README, final pass
+- [x] M5: hardening (rate-limit tests, security headers), demo seeder, README, final pass
