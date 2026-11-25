@@ -2,14 +2,19 @@
 
 use App\Http\Controllers\AlertChannelController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncidentController;
+use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\StatusPageController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+Route::get('/status/{slug}', StatusPageController::class)->middleware('throttle:status-page');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -26,6 +31,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/members', [TeamController::class, 'members']);
 
+        Route::get('/dashboard', DashboardController::class);
+        Route::get('/maintenance', [MaintenanceController::class, 'index']);
+
         Route::get('/incidents', [IncidentController::class, 'index']);
         Route::get('/incidents/{incident}', [IncidentController::class, 'show']);
 
@@ -40,6 +48,10 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::delete('/monitors/{monitor}', [MonitorController::class, 'destroy']);
             Route::post('/monitors/{monitor}/pause', [MonitorController::class, 'pause']);
             Route::post('/monitors/{monitor}/resume', [MonitorController::class, 'resume']);
+
+            Route::post('/maintenance', [MaintenanceController::class, 'store']);
+            Route::patch('/maintenance/{maintenance}', [MaintenanceController::class, 'update']);
+            Route::delete('/maintenance/{maintenance}', [MaintenanceController::class, 'destroy']);
 
             Route::post('/incidents', [IncidentController::class, 'store']);
             Route::post('/incidents/{incident}/updates', [IncidentController::class, 'addUpdate']);
