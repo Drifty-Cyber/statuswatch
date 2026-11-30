@@ -44,10 +44,14 @@ export default async function PublicStatusPage({ params }: { params: Promise<{ s
   if (!page) notFound();
 
   const overall = overallLabel(page.overall);
+  // Operator-set plain text (for example: the free demo sleeps, so checks pause). Rendered escaped.
+  const notice = (process.env.STATUS_PAGE_NOTICE ?? "").trim().slice(0, 500);
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-12">
       <h1 className="text-3xl font-semibold">{page.title}</h1>
+
+      {notice ? <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{notice}</p> : null}
 
       <div className={`rounded-lg px-5 py-4 text-lg font-medium text-white ${overall.className}`}>{overall.text}</div>
 

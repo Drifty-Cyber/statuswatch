@@ -57,8 +57,8 @@ class Dispatcher
         $sql = <<<'SQL'
             UPDATE monitors AS m
             SET next_check_at = to_timestamp(
-                    ((((CAST(:now_ms AS bigint) - m.jitter_offset_ms) / (m.interval_seconds * 1000)) + 1)
-                        * (m.interval_seconds * 1000) + m.jitter_offset_ms) / 1000.0),
+                    ((((CAST(:now_ms AS bigint) - m.jitter_offset_ms) / (GREATEST(m.interval_seconds, CAST(:min1 AS integer)) * 1000)) + 1)
+                        * (GREATEST(m.interval_seconds, CAST(:min2 AS integer)) * 1000) + m.jitter_offset_ms) / 1000.0),
                 claimed_until = to_timestamp(CAST(:now_ms2 AS bigint) / 1000.0)
                     + make_interval(secs => m.timeout_seconds + CAST(:grace AS integer))
             FROM (
@@ -84,6 +84,9 @@ class Dispatcher
             'now_ms4' => $nowMs,
             'grace' => (int) config('statuswatch.checks.claim_grace_seconds'),
             'batch' => (int) config('statuswatch.checks.batch_size'),
+            // Deploy-time floor (MONITOR_MIN_INTERVAL_SECONDS) also slows monitors saved before it was raised.
+            'min1' => (int) config('statuswatch.min_interval_seconds'),
+            'min2' => (int) config('statuswatch.min_interval_seconds'),
         ]);
     }
 }

@@ -7,6 +7,8 @@ A self-hosted uptime monitor with public status pages. Teams add HTTP, keyword a
 - `infra/`: Docker Compose and Dockerfiles
 - `docs/adr/`: architecture decisions; [PLAN.md](PLAN.md) has the data model and milestones
 
+> **About the free demo.** The hosted demo runs on Render's free tier, with the API on Render and the web app on Vercel. Free services sleep after 15 idle minutes, so **the first load can take about a minute**, and **checks only run while the service is awake**. Gaps in the demo's uptime history mean the demo was asleep, not that a site was down. History from before the deploy is simulated, and alerts are only logged. The deployment is described in [docs/deploy-render-vercel.md](docs/deploy-render-vercel.md).
+
 ## Features
 
 - **Organisations and teams.** Every row belongs to an organisation and every query is scoped to it. Owner, admin and member roles. Invitations by link (7 day expiry).
@@ -109,6 +111,10 @@ Statuswatch settings live in `api/config/statuswatch.php` and can be set through
 | `RETENTION_RAW_DAYS`, `RETENTION_HOURLY_DAYS`, `RETENTION_DAILY_DAYS` | `7`, `90`, `400` | How long each level of history is kept |
 | `SLACK_DRIVER` | `log` | `log` writes Slack payloads to the log; `http` really posts them |
 | `TRUSTED_PROXIES` | `127.0.0.1,::1` | Proxies whose `X-Forwarded-For` is trusted for per-IP rate limits |
+| `WEB_PROXY_SECRET` | unset | Shared secret (32+ characters) that lets the web server vouch for the visitor IP when the API is public |
+| `MAX_MONITORS_PER_ORG`, `MONITOR_MIN_INTERVAL_SECONDS` | `500`, `30` | Deploy-time caps on monitors per organisation and the shortest interval |
+| `DB_SEARCH_PATH` | `public` | PostgreSQL schema to use (created by `php artisan statuswatch:prepare-schema`) |
+| `CORS_ALLOWED_ORIGINS` | `WEB_URL` | Comma-separated browser origins allowed by CORS |
 
 ## How the hard parts work
 

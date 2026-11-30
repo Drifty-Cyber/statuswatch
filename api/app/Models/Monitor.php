@@ -20,6 +20,19 @@ class Monitor extends Model
 
     public const INTERVALS = [30, 60];
 
+    /**
+     * Intervals allowed on this deployment (MONITOR_MIN_INTERVAL_SECONDS raises the floor).
+     *
+     * @return list<int>
+     */
+    public static function allowedIntervals(): array
+    {
+        $min = (int) config('statuswatch.min_interval_seconds');
+        $allowed = array_values(array_filter(self::INTERVALS, fn (int $i) => $i >= $min));
+
+        return $allowed === [] ? [max(self::INTERVALS)] : $allowed;
+    }
+
     protected $fillable = [
         'organization_id', 'name', 'type', 'url', 'host', 'port', 'method', 'keyword', 'keyword_mode',
         'expected_status_min', 'expected_status_max', 'interval_seconds', 'timeout_seconds',

@@ -3,7 +3,8 @@ import { securityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  output: "standalone",
+  // Docker runs the standalone server; Vercel uses its own output format.
+  output: process.env.VERCEL ? undefined : "standalone",
   turbopack: {
     rules: {
       "*.css": {

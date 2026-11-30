@@ -22,7 +22,9 @@ use RuntimeException;
  * A demo organisation with 90 days of history, so the dashboard, charts and
  * status page have something to show. Local and testing environments only.
  *
- * The owner's password is generated (CSPRNG) and printed once; nothing is hardcoded.
+ * The owner's password comes from DEMO_OWNER_PASSWORD (for example a value the host
+ * generates) or is generated here with a CSPRNG. It is printed once locally and never
+ * printed or logged in production. Nothing is hardcoded.
  * Monitors target the reserved example.* domains.
  */
 class DemoSeeder extends Seeder
@@ -33,8 +35,9 @@ class DemoSeeder extends Seeder
 
     public function run(Rollups $rollups, TenantContext $tenant): void
     {
-        if (app()->environment('production')) {
-            throw new RuntimeException('The demo seeder refuses to run in production.');
+        $production = app()->environment('production');
+        if ($production && ! config('statuswatch.demo.allow_in_production')) {
+            throw new RuntimeException('The demo seeder refuses to run in production unless DEMO_SEED_IN_PRODUCTION=true.');
         }
 
         if (Organization::query()->where('slug', self::SLUG)->exists()) {
@@ -43,7 +46,8 @@ class DemoSeeder extends Seeder
             return;
         }
 
-        $password = Str::password(20);
+        $configured = (string) config('statuswatch.demo.owner_password');
+        $password = strlen($configured) >= 16 ? $configured : Str::password(20);
         $now = CarbonImmutable::now()->utc();
 
         $org = Organization::create(['name' => 'Demo Co', 'slug' => self::SLUG, 'status_page_title' => 'Demo Co status', 'status_page_public' => true]);
@@ -89,7 +93,11 @@ class DemoSeeder extends Seeder
 
         $this->command?->info('Demo organisation created.');
         $this->command?->line('  Sign in: '.self::EMAIL);
-        $this->command?->line('  Password (shown once): '.$password);
+        if ($production || $configured !== '') {
+            $this->command?->line('  Password: the DEMO_OWNER_PASSWORD value, or reset it from a shell (never printed here).');
+        } else {
+            $this->command?->line('  Password (shown once): '.$password);
+        }
         $this->command?->line('  Status page: /status/'.self::SLUG);
     }
 

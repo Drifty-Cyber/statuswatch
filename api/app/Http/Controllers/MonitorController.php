@@ -116,7 +116,7 @@ class MonitorController extends Controller
         $rules = [
             'name' => [$partial ? 'sometimes' : 'required', 'string', 'min:1', 'max:120'],
             'type' => [$partial ? 'sometimes' : 'required', Rule::in(Monitor::TYPES)],
-            'interval_seconds' => ['sometimes', 'integer', Rule::in(Monitor::INTERVALS)],
+            'interval_seconds' => ['sometimes', 'integer', Rule::in(Monitor::allowedIntervals())],
             'timeout_seconds' => ['sometimes', 'integer', 'min:1', 'max:25'],
             'failure_threshold' => ['sometimes', 'integer', 'min:1', 'max:10'],
             'recovery_threshold' => ['sometimes', 'integer', 'min:1', 'max:10'],

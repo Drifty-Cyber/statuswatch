@@ -6,7 +6,12 @@ return [
     // ADR 0005. Only for self-hosters monitoring their own intranet.
     'allow_private_networks' => (bool) env('MONITOR_ALLOW_PRIVATE_NETWORKS', false),
 
+    // Deploy-time caps (keep both small on free hosting).
     'max_monitors_per_org' => (int) env('MAX_MONITORS_PER_ORG', 500),
+    'min_interval_seconds' => (int) env('MONITOR_MIN_INTERVAL_SECONDS', 30),
+
+    // Optional shared secret proving a request came from our web server; only then is its client-IP header trusted.
+    'web_proxy_secret' => env('WEB_PROXY_SECRET'),
 
     'checks' => [
         'queue' => env('CHECKS_QUEUE', 'checks'),
@@ -38,4 +43,9 @@ return [
     ],
 
     'invitation_days' => 7,
+
+    'demo' => [
+        'allow_in_production' => (bool) env('DEMO_SEED_IN_PRODUCTION', false),
+        'owner_password' => env('DEMO_OWNER_PASSWORD'),
+    ],
 ];

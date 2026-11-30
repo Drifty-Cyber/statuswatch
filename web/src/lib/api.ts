@@ -41,7 +41,15 @@ export async function api<T>(path: string, options: Options = {}): Promise<ApiRe
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
 
   const ip = await clientIp();
-  if (ip) headers["X-Forwarded-For"] = ip;
+  if (ip) {
+    headers["X-Forwarded-For"] = ip;
+    // When the API is public (Render), it only believes our client IP alongside the shared secret.
+    const secret = process.env.WEB_PROXY_SECRET;
+    if (secret) {
+      headers["X-Statuswatch-Proxy-Secret"] = secret;
+      headers["X-Statuswatch-Client-Ip"] = ip;
+    }
+  }
 
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     method: options.method ?? "GET",

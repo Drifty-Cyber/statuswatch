@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustWebProxy;
 use App\Support\Tenancy\MissingTenantContext;
 use App\Support\Tenancy\ResolveTenant;
 use Illuminate\Foundation\Application;
@@ -28,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ResolveTenant::class);
 
         $middleware->throttleApi('api');
+        // Runs after TrustProxies and before any throttle, so rate limits see the vouched-for client IP.
+        $middleware->append(TrustWebProxy::class);
         $middleware->append(SecurityHeaders::class);
 
         // Only the Next.js server talks to the API; trust its forwarded client IP for rate limits.
