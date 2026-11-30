@@ -82,6 +82,8 @@ Kinds:
 
 `PORT` is set by Render. The image defaults to `10000`.
 
+Creating the service by hand rather than from a Blueprint? Generate the three secrets yourself with a CSPRNG, for example run `openssl rand -base64 32` once for each of `APP_KEY`, `WEB_PROXY_SECRET` and `DEMO_OWNER_PASSWORD`. Paste each one into Render's dashboard as a secret, never into the repository. Link `DATABASE_URL` and `REDIS_URL` by copying each resource's **Internal** connection URL.
+
 ## Vercel project
 
 | Setting | Value |
@@ -108,7 +110,7 @@ Vercel calls the API from shared egress IPs that change. Trusting forwarded head
 
 ## Order of operations
 
-1. Create the Render service from the Blueprint (it generates `APP_KEY`, `WEB_PROXY_SECRET` and `DEMO_OWNER_PASSWORD`). Wait for `/up` to return 200.
+1. Create the Render service, from a Blueprint or by hand, with the variables above (generated or pasted `APP_KEY`, `WEB_PROXY_SECRET` and `DEMO_OWNER_PASSWORD`). Wait for `/up` to return 200.
 2. Create the Vercel project with Root Directory `web`. Set `STATUSWATCH_API_URL` to the Render URL plus `/api`, and copy `WEB_PROXY_SECRET` from Render.
 3. Set `WEB_URL` (and `APP_URL`) on Render to the final URLs, then redeploy Render.
 4. Open `https://<vercel-app>/status/demo-co`, and sign in as `demo@statuswatch.test` with `DEMO_OWNER_PASSWORD`.
