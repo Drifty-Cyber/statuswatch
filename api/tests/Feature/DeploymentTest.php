@@ -116,6 +116,25 @@ it('never allows a wildcard CORS origin by default', function () {
     expect(config('cors.allowed_origins'))->not->toContain('*')->toHaveCount(1);
 });
 
+it('falls back to the web app origin when CORS_ALLOWED_ORIGINS is empty', function () {
+    $previous = [$_ENV['CORS_ALLOWED_ORIGINS'] ?? null, $_SERVER['CORS_ALLOWED_ORIGINS'] ?? null];
+    $_ENV['CORS_ALLOWED_ORIGINS'] = $_SERVER['CORS_ALLOWED_ORIGINS'] = '';
+
+    try {
+        $origins = (require config_path('cors.php'))['allowed_origins'];
+    } finally {
+        foreach (['_ENV', '_SERVER'] as $i => $name) {
+            if ($previous[$i] === null) {
+                unset($GLOBALS[$name]['CORS_ALLOWED_ORIGINS']);
+            } else {
+                $GLOBALS[$name]['CORS_ALLOWED_ORIGINS'] = $previous[$i];
+            }
+        }
+    }
+
+    expect($origins)->toBe([rtrim(env('WEB_URL', 'http://localhost:3000'), '/')]);
+});
+
 describe('schema preparation', function () {
     it('creates the configured schema and leaves public alone', function () {
         config(['database.connections.pgsql.search_path' => 'statuswatch_prep_test']);
