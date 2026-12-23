@@ -21,6 +21,9 @@ const lease = (now: Date) => sql`${ms(now)} + make_interval(secs => m.timeout_se
  * Picks up to `limit` free rows, taking turns between organisations: the one with the fewest checks
  * running goes first, and none gets more than `perOrg` at once. Slow targets of one organisation can
  * therefore never hold up everybody else's checks.
+ *
+ * Always used as a MATERIALIZED CTE. As a plain subquery the planner may run it again for every row
+ * it joins, and with SKIP LOCKED each run finds different rows, so LIMIT would mean nothing.
  */
 function pick(o: { due: (alias: Sql) => Sql; order: "next_check_at" | "confirm_due_at"; claim: "claimed_until" | "confirm_claimed_until"; perOrg: number; limit: number; now: Date }): Sql {
   const order = raw(o.order);
@@ -49,9 +52,10 @@ function pick(o: { due: (alias: Sql) => Sql; order: "next_check_at" | "confirm_d
 export function claimDue(db: Db, dueAt: Date, now: Date, limit: number): Promise<Claim[]> {
   const due = (alias: Sql) => sql`${alias}.next_check_at <= ${ms(dueAt)}`;
   return db.query<Claim>(sql`
+    WITH due AS MATERIALIZED (${pick({ due, order: "next_check_at", claim: "claimed_until", perOrg: config().checks.maxPerOrg, limit, now })})
     UPDATE ${T.monitors} AS m
     SET next_check_at = ${slotAfter(dueAt)}, claimed_until = ${lease(now)}
-    FROM (${pick({ due, order: "next_check_at", claim: "claimed_until", perOrg: config().checks.maxPerOrg, limit, now })}) AS due
+    FROM due
     WHERE m.id = due.id
     RETURNING m.id, due.next_check_at AS scheduled_for, m.claimed_until AS lease`);
 }
@@ -70,8 +74,9 @@ export async function claimOne(db: Db, id: number, now: Date): Promise<Lease | n
 export function claimConfirmations(db: Db, now: Date, limit: number): Promise<Lease[]> {
   const due = (alias: Sql) => sql`${alias}.confirm_due_at IS NOT NULL`;
   return db.query<Lease>(sql`
+    WITH due AS MATERIALIZED (${pick({ due, order: "confirm_due_at", claim: "confirm_claimed_until", perOrg: Math.ceil(config().checks.maxPerOrg / 2), limit, now })})
     UPDATE ${T.monitors} AS m SET confirm_claimed_until = ${lease(now)}
-    FROM (${pick({ due, order: "confirm_due_at", claim: "confirm_claimed_until", perOrg: Math.ceil(config().checks.maxPerOrg / 2), limit, now })}) AS due
+    FROM due
     WHERE m.id = due.id
     RETURNING m.id, m.confirm_claimed_until AS lease`);
 }

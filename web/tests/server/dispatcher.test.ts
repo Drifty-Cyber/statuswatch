@@ -134,6 +134,18 @@ describe("claims", () => {
     expect(ids(await claimDue(db, NOW, NOW, 2))).toEqual([oldest.id, middle.id]);
   });
 
+  it.each(["regular", "confirmation"])("respects the limit for %s claims when table statistics are stale", async (kind) => {
+    // Postgres believes the table has one row, so it would run a plain subquery once per monitor.
+    const overdue = kind === "regular" ? {} : { confirm_due_at: at(-1) };
+    await due(overdue);
+    await db.exec(sql`ANALYZE ${T.monitors}`);
+    for (let i = 0; i < 8; i++) await due(overdue);
+    await db.tx(async (tx) => {
+      for (const option of ["enable_hashjoin", "enable_mergejoin"]) await tx.exec(sql`SELECT set_config(${option}, 'off', true)`);
+      expect(await (kind === "regular" ? claimDue(tx, NOW, NOW, 2) : claimConfirmations(tx, NOW, 2))).toHaveLength(2);
+    });
+  });
+
   it("gives each due monitor to exactly one of two dispatchers on separate connections", async () => {
     overrideConfig({ checks: { maxPerOrg: 100 } });
     const org = await createOrg();

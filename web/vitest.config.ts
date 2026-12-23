@@ -14,7 +14,8 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     // Server tests share one real Postgres schema, so files run one at a time.
     fileParallelism: false,
-    testTimeout: 20_000,
+    // Generous, because password hashing is slow by design on a busy machine.
+    testTimeout: 60_000,
     hookTimeout: 30_000,
   },
 });

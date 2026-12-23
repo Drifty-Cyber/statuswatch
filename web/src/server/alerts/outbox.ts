@@ -56,9 +56,7 @@ export async function deliverDueAlerts(services: Services, opts: { limit?: numbe
     const due = (a: Sql) => sql`${a}.status = 'pending' AND ${a}.next_attempt_at <= ${claimedAt}
       AND (${a}.claimed_until IS NULL OR ${a}.claimed_until < ${claimedAt}) AND ${a}.attempts < ${maxAttempts}`;
     const rows = await services.db.query<Claimed>(sql`
-      UPDATE ${T.alert_deliveries} AS d
-      SET attempts = d.attempts + 1, claimed_until = ${new Date(claimedAt.getTime() + leaseSeconds * 1000)}
-      FROM (
+      WITH due AS MATERIALIZED ( -- Exactly once: see pick() in monitoring/dispatcher.ts.
         -- Organisations take turns, the freshest news first, so long backlogs cannot delay another's alert.
         SELECT p.id FROM ${T.alert_deliveries} p
         JOIN (
@@ -68,7 +66,10 @@ export async function deliverDueAlerts(services: Services, opts: { limit?: numbe
         WHERE ${due(raw("p"))}
         ORDER BY q.turn, p.next_attempt_at DESC, p.id LIMIT ${Math.min(PARALLEL, remaining)}
         FOR UPDATE OF p SKIP LOCKED
-      ) AS due
+      )
+      UPDATE ${T.alert_deliveries} AS d
+      SET attempts = d.attempts + 1, claimed_until = ${new Date(claimedAt.getTime() + leaseSeconds * 1000)}
+      FROM due
       WHERE d.id = due.id
       RETURNING d.id, d.organization_id, d.alert_channel_id, d.incident_id, d.event, d.attempts`);
     if (rows.length === 0) break;
