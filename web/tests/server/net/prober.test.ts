@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders, type RequestListener, type Server } from "node:http";
 import { createServer as createTlsServer } from "node:https";
-import { createServer as createTcpServer, type AddressInfo, type Server as NetServer } from "node:net";
+import { createServer as createTcpServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -50,6 +50,13 @@ async function listen(server: NetServer): Promise<number> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return (server.address() as AddressInfo).port;
 }
+
+/** A raw server. The prober may hang up with data unread, which resets the server's side of the connection. */
+const rawServer = (handler: (socket: Socket) => void) =>
+  createTcpServer((socket) => {
+    socket.on("error", () => {});
+    handler(socket);
+  });
 
 type Seen = { method?: string; url?: string; headers: IncomingHttpHeaders };
 
@@ -288,12 +295,29 @@ describe("NetworkProber over HTTP", () => {
     await new Promise((resolve) => gone.close(resolve));
     expect((await prober().probe(monitor({ url: at(port) }))).error).toBe("Connection refused");
 
-    const junk = await listen(createTcpServer((socket) => socket.end("junk\r\n\r\n")));
+    const junk = await listen(rawServer((socket) => socket.end("junk\r\n\r\n")));
     expect((await prober().probe(monitor({ url: at(junk) }))).error).toBe("Connection failed");
 
-    const silent = await listen(createTcpServer((socket) => socket.end()));
+    const silent = await listen(rawServer((socket) => socket.end()));
     expect((await prober().probe(monitor({ url: at(silent) }))).error).toBe("Connection failed");
   }, 15_000);
+
+  // An unhandled socket error would end the whole process. Vitest fails the run on one.
+  it.each<[string, (socket: Socket) => void]>([
+    ["on connect", (socket) => socket.resetAndDestroy()],
+    ["on the request", (socket) => socket.once("data", () => socket.resetAndDestroy())],
+    ["in the body", (socket) => socket.once("data", () => {
+      socket.write("HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\npart");
+      setTimeout(() => socket.resetAndDestroy(), 20);
+    })],
+  ])("survives a connection reset %s", async (_when, handler) => {
+    const port = await listen(rawServer(handler));
+    const keyword = { type: "keyword", keyword: "all good", keyword_mode: "present" } as const;
+
+    expect(await prober().probe(monitor({ ...keyword, url: at(port) }))).toMatchObject({ ok: false, error: "Connection failed" });
+    expect((await prober().probe(monitor({ ...keyword, url: at(port).replace("http:", "https:") }))).ok).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 50)); // A late error must not escape either.
+  });
 
   it("never rejects and never leaks unknown error details", async () => {
     const guard = new TargetGuard(async () => {
@@ -348,7 +372,7 @@ describe.skipIf(!openssl && !process.env.CI)("NetworkProber over TLS", () => {
 
 describe("NetworkProber over TCP", () => {
   it("connects to a TCP port and reports it closed afterwards", async () => {
-    const server = createTcpServer((socket) => socket.on("error", () => {}));
+    const server = rawServer(() => {});
     const port = await listen(server);
     const p = new NetworkProber(new TargetGuard(local().resolve, true));
     const tcp = monitor({ type: "tcp", host: "127.0.0.1", port });
