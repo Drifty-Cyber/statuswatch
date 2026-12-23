@@ -3,9 +3,10 @@ import type { Monitor } from "@/lib/types";
 
 /**
  * Plain form fields (no client JS). Fields for other monitor types are ignored
- * by the server action, so one form serves all three types.
+ * by the server action, so one form serves all three types. `intervals` lists what this
+ * deployment can keep up with (ADR 0009).
  */
-export function MonitorFields({ monitor }: { monitor?: Monitor }) {
+export function MonitorFields({ monitor, intervals }: { monitor?: Monitor; intervals: number[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className={labelClass}>
@@ -63,9 +64,13 @@ export function MonitorFields({ monitor }: { monitor?: Monitor }) {
       <label className={labelClass}>
         Check every
         <select name="interval_seconds" defaultValue={String(monitor?.interval_seconds ?? 60)} className={inputClass}>
-          <option value="30">30 seconds</option>
-          <option value="60">60 seconds</option>
+          {intervals.map((seconds) => (
+            <option key={seconds} value={seconds}>
+              {seconds} seconds
+            </option>
+          ))}
         </select>
+        {intervals.includes(30) ? null : <span className="text-xs font-normal text-muted">60 seconds is the shortest interval on this deployment.</span>}
       </label>
       <label className={labelClass}>
         Timeout (seconds)

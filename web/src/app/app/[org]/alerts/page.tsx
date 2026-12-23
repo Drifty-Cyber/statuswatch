@@ -17,8 +17,8 @@ export default async function AlertsPage({ params }: { params: Promise<{ org: st
     <>
       <h1 className="text-2xl font-semibold">Alert channels</h1>
       <p className="text-sm text-muted">
-        Alerts are sent when an incident opens or resolves, and once when a monitor starts flapping. In local development Slack
-        messages are written to the API log instead of being posted.
+        Alerts are sent when an incident opens or resolves, and once when a monitor starts flapping. Until email and Slack
+        delivery are configured on the server, alerts are only written to its log.
       </p>
 
       <Card title="Channels">

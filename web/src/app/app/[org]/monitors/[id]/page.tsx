@@ -8,6 +8,7 @@ import type { SeriesPoint } from "@/lib/chart";
 import { formatDateTime, formatMs, formatUptime } from "@/lib/format";
 import { apiPath, isId, isSlug } from "@/lib/paths";
 import type { Monitor } from "@/lib/types";
+import { config } from "@/server/config";
 import { monitorCommand, updateMonitor } from "../../actions";
 
 const RANGES = ["24h", "7d", "30d"] as const;
@@ -90,7 +91,7 @@ export default async function MonitorPage({
 
       <Card title="Settings">
         <ActionForm action={updateMonitor.bind(null, org, id)} submitLabel="Save changes" className="flex flex-col gap-5">
-          <MonitorFields monitor={monitor} />
+          <MonitorFields monitor={monitor} intervals={config().allowedIntervals} />
         </ActionForm>
       </Card>
     </>

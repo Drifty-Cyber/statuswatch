@@ -1,6 +1,10 @@
 import "server-only";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { clientIp, readSession } from "./session";
+import { after } from "next/server";
+import { handleApi } from "@/server/api";
+import { clientIpFrom } from "@/server/client-ip";
+import { readSession } from "./session";
 
 export type ApiError = {
   status: number;
@@ -13,66 +17,39 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError 
 type Options = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
-  token?: string | null;
   /** Set to false for anonymous calls (login, register, public status pages). */
   auth?: boolean;
 };
 
-function apiBaseUrl(): string {
-  const url = process.env.STATUSWATCH_API_URL;
-  if (!url) {
-    throw new Error("STATUSWATCH_API_URL is not set");
-  }
-  return url.replace(/\/+$/, "");
-}
-
 /**
- * Server-side call to the Laravel API. Paths must be built with apiPath() so
- * user input can never change which endpoint is called.
+ * Calls the backend in this same process, through the same entry point as the HTTP API, so pages
+ * and server actions get no shortcut around authentication, roles, tenancy or rate limits.
+ * Paths must be built with apiPath() so user input can never change which endpoint is called.
  */
 export async function api<T>(path: string, options: Options = {}): Promise<ApiResult<T>> {
   if (!path.startsWith("/") || path.includes("..") || path.includes("//")) {
     throw new Error("Invalid API path");
   }
 
-  const headers: Record<string, string> = { Accept: "application/json" };
-  const token = options.token ?? (options.auth === false ? null : await readSession());
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
-
-  const ip = await clientIp();
-  if (ip) {
-    headers["X-Forwarded-For"] = ip;
-    // When the API is public (Render), it only believes our client IP alongside the shared secret.
-    const secret = process.env.WEB_PROXY_SECRET;
-    if (secret) {
-      headers["X-Statuswatch-Proxy-Secret"] = secret;
-      headers["X-Statuswatch-Client-Ip"] = ip;
-    }
-  }
-
-  const response = await fetch(`${apiBaseUrl()}${path}`, {
+  const [pathname, search] = path.split("?");
+  const { status, body } = await handleApi({
     method: options.method ?? "GET",
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    cache: "no-store",
-    redirect: "error",
+    path: pathname,
+    query: new URLSearchParams(search),
+    body: options.body,
+    token: options.auth === false ? null : await readSession(),
+    ip: clientIpFrom(await headers()),
+    defer: (work) => after(work),
   });
 
-  if (response.status === 204) {
-    return { ok: true, data: undefined as T };
-  }
-
-  const body = (await response.json().catch(() => ({}))) as { message?: string; errors?: Record<string, string[]> };
-
-  if (!response.ok) {
+  if (status >= 400) {
+    const problem = (body ?? {}) as { message?: string; errors?: Record<string, string[]> };
     return {
       ok: false,
       error: {
-        status: response.status,
-        message:
-          response.status === 429 ? "Too many requests. Please wait a minute and try again." : (body.message ?? "Something went wrong."),
-        fieldErrors: body.errors,
+        status,
+        message: status === 429 ? "Too many requests. Please wait a minute and try again." : (problem.message ?? "Something went wrong."),
+        fieldErrors: problem.errors,
       },
     };
   }

@@ -12,7 +12,7 @@ const BASE_CSP = "object-src 'none'; base-uri 'self'; form-action 'self'";
 
 export const securityHeaders: HeaderRule[] = [
   {
-    source: "/(.*)",
+    source: "/((?!api/).*)",
     headers: [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -21,7 +21,8 @@ export const securityHeaders: HeaderRule[] = [
     ],
   },
   {
-    source: "/((?!status/).*)",
+    // API responses set their own, stricter policy (server/respond.ts).
+    source: "/((?!status/|api/).*)",
     headers: [
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Content-Security-Policy", value: `${BASE_CSP}; frame-ancestors 'none'` },

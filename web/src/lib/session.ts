@@ -1,11 +1,11 @@
 import "server-only";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 const SESSION_COOKIE = "sw_session";
-const TOKEN_PATTERN = /^\d+\|[A-Za-z0-9]{40,80}$/;
+const TOKEN_PATTERN = /^[A-Za-z0-9]{64}$/;
 
-/** The API token lives only in an httpOnly cookie (ADR 0002); browser scripts never see it. */
+/** The API token lives only in an httpOnly cookie (ADR 0009); browser scripts never see it. */
 export async function setSession(token: string, expiresAt: string): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -32,10 +32,4 @@ export async function requireSession(next = "/app"): Promise<string> {
     redirect(`/login?next=${encodeURIComponent(next)}`);
   }
   return token;
-}
-
-/** The visitor IP, forwarded so the API rate-limits per person rather than per web server. */
-export async function clientIp(): Promise<string | null> {
-  const value = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
-  return value && /^[0-9a-fA-F:.]{2,45}$/.test(value) ? value : null;
 }

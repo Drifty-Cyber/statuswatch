@@ -118,3 +118,15 @@ Raw `check_results` grow at up to 2,880 rows per monitor per day. An hourly job 
 - [x] M3: incidents with confirmation, recovery and timeline, flapping detection, alert channels and deliveries
 - [x] M4: public status page API and page, manual incidents, maintenance windows, dashboard with charts
 - [x] M5: hardening (rate-limit tests, security headers), demo seeder, README, final pass
+
+## Move to one Next.js app on Supabase (started 2026-12-23)
+
+The API moves from Laravel into `web/`, with PostgreSQL on Supabase and no Redis, scheduler or workers ([ADR 0009](docs/adr/0009-nextjs-supabase.md)). The sections above describe the Laravel version, which stays in `api/` for now.
+
+- [x] N0: decisions (ADR 0009)
+- [x] N1: schema, data layer, sign-in, organisations, roles, invitations, tenant isolation
+- [x] N2: monitors, SSRF guard and prober, dispatcher driven by the database's cron
+- [x] N3: incidents, confirmation, flapping, maintenance, alert outbox, rollups and retention
+- [x] N4: pages on the in-app backend, demo seeder, CI, README and deploy guide
+- [ ] Deploy to Supabase and Vercel ([guide](docs/deploy-supabase-vercel.md))
+- [ ] Remove `api/` once the new version has run in production

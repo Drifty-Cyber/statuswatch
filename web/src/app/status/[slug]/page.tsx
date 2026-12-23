@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { UptimeBars, StatusDot } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDateTime, formatUptime, overallLabel } from "@/lib/format";
 import { apiPath, isSlug } from "@/lib/paths";
 import type { PublicIncident, StatusPage } from "@/lib/types";
 
-async function getStatusPage(slug: string): Promise<StatusPage | null> {
+// Shared by the page and its metadata, so one visit is one lookup.
+const getStatusPage = cache(async (slug: string): Promise<StatusPage | null> => {
   if (!isSlug(slug)) return null;
   const result = await api<{ data: StatusPage }>(apiPath("status", slug), { auth: false });
   if (result.ok) return result.data.data;
   if (result.error.status === 404) return null;
   throw new Error(`Status API returned ${result.error.status}`);
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const page = await getStatusPage((await params).slug);
