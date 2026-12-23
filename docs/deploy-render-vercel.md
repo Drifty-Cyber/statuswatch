@@ -1,5 +1,7 @@
 # Deploying the demo: Render (API) and Vercel (web)
 
+> This guide is for the earlier Laravel version. For the current one, see [deploy-supabase-vercel.md](deploy-supabase-vercel.md). The web app in this branch no longer talks to the Laravel API.
+
 This is a small, free demo deployment. For a real installation use `infra/docker-compose.yml`.
 
 - **Render** runs the whole backend in one free web service (Docker): the HTTP API, one queue worker for every queue, and the scheduler, under supervisord, on Render's `$PORT`.

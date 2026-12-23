@@ -1,80 +1,88 @@
-# Local stack: docker compose -f infra/docker-compose.yml up --build
+# Self-hosted stack: docker compose -f infra/docker-compose.yml up --build
 # Secrets come from infra/.env (copy infra/.env.example); nothing secret is committed.
+#
+# The app shares the database container's network, so the two talk over loopback. The app refuses
+# unencrypted database connections to any other host. The database port is not published.
 name: statuswatch
 
-x-api: &api
+x-app: &app
   build:
-    context: ../api
-    dockerfile: ../infra/api.Dockerfile
-  env_file: .env
-  environment:
-    DB_CONNECTION: pgsql
-    DB_HOST: postgres
-    DB_PORT: 5432
-    DB_DATABASE: statuswatch
-    DB_USERNAME: statuswatch
-    REDIS_HOST: redis
-    QUEUE_CONNECTION: redis
-    CACHE_STORE: redis
-    MAIL_MAILER: smtp
-    MAIL_HOST: mailpit
-    MAIL_PORT: 1025
-    WEB_URL: http://localhost:3000
-  depends_on:
-    postgres:
-      condition: service_healthy
-    redis:
-      condition: service_started
+    context: ../web
+    dockerfile: ../infra/web.Dockerfile
+  network_mode: "service:postgres"
+  environment: &env
+    DATABASE_URL: postgresql://postgres:${DB_PASSWORD:?set DB_PASSWORD in infra/.env}@127.0.0.1:5432/statuswatch
+    APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY in infra/.env}
+    CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET in infra/.env}
+    WEB_URL: ${WEB_URL:-http://localhost:3102}
+    MONITOR_ALLOW_PRIVATE_NETWORKS: ${MONITOR_ALLOW_PRIVATE_NETWORKS:-false}
+    MAIL_DRIVER: ${MAIL_DRIVER:-log}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+    SLACK_DRIVER: ${SLACK_DRIVER:-log}
+    # Set by the proxy below, which overwrites whatever the visitor sent.
+    CLIENT_IP_HEADER: x-client-ip
 
 services:
   postgres:
     image: postgres:17
     environment:
       POSTGRES_DB: statuswatch
-      POSTGRES_USER: statuswatch
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in infra/.env}
-    volumes: [pgdata:/var/lib/postgresql/data]
+    # The proxy's port: it lives in this container's network. The app itself is not published.
+    ports: ["127.0.0.1:3102:8080"]
+    volumes: [nextdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U statuswatch"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       retries: 10
 
-  redis:
-    image: redis:7
-    command: ["redis-server", "--appendonly", "yes"]
-
-  mailpit:
-    image: axllent/mailpit:latest
-    ports: ["8025:8025"]
-
-  api:
-    <<: *api
-    command: ["sh", "-c", "php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"]
-    # Not published: only the web container talks to the API. The API trusts X-Forwarded-For
-    # (TRUSTED_PROXIES) for per-IP rate limits, which is only safe while nobody else can reach it.
-    expose: ["8000"]
-
-  scheduler:
-    <<: *api
-    command: ["php", "artisan", "schedule:work"]
-
-  # Check workers scale horizontally: docker compose up --scale checks=4
-  checks:
-    <<: *api
-    command: ["php", "artisan", "queue:work", "redis", "--queue=checks", "--sleep=1", "--max-time=3600"]
-
-  alerts:
-    <<: *api
-    command: ["php", "artisan", "queue:work", "redis", "--queue=alerts,default", "--sleep=1", "--tries=3", "--max-time=3600"]
-
-  web:
+  migrate:
+    <<: *app
     build:
       context: ../web
       dockerfile: ../infra/web.Dockerfile
+      target: build
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Tells the app who is calling, for the per-IP rate limits. Behind another proxy of yours, change
+  # this to pass on that proxy's client address instead.
+  proxy:
+    image: caddy:2-alpine
+    network_mode: "service:postgres"
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on: [web]
+
+  # Does what Supabase Cron does in the hosted setup (web/db/supabase-cron.sql).
+  cron:
+    image: alpine:3
+    network_mode: "service:postgres"
     environment:
-      STATUSWATCH_API_URL: http://api:8000/api
-    ports: ["3000:3000"]
-    depends_on: [api]
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET in infra/.env}
+    command:
+      - sh
+      - -c
+      - |
+        call() { wget -q -O /dev/null --post-data='' --header="Authorization: Bearer $$CRON_SECRET" "http://127.0.0.1:3000/api/cron/$$1" || echo "$$1 failed"; }
+        while true; do
+          sleep $$((60 - $$(date +%s) % 60))
+          call tick
+          [ "$$(date +%M)" = "02" ] && call rollups
+          [ "$$(date +%H%M)" = "0317" ] && call prune
+        done
+    depends_on: [web]
 
 volumes:
-  pgdata:
+  nextdata:
