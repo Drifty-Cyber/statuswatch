@@ -59,7 +59,7 @@ describe("register and login", () => {
     expect((await register({ password: "x".repeat(129) })).body.errors).toHaveProperty("password");
   });
 
-  it("rejects a password made only of spaces, as Laravel's required rule does", async () => {
+  it("rejects a password made only of spaces", async () => {
     const response = await register({ password: " ".repeat(12) });
 
     expect(response.status).toBe(422);

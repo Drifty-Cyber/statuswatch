@@ -1,6 +1,6 @@
 # ADR 0009: One Next.js deployable, with Postgres on Supabase
 
-Status: accepted (2026-12-23). Replaces ADR 0001 (stack), 0002 (tokens between two services) and the queue and scheduler parts of ADR 0004 and 0008. ADR 0003, 0005, 0006 and 0007 keep their decisions; only the implementation moved. `api/` stays in the repository, working, until its removal is decided.
+Status: accepted (2026-12-23). Replaces ADR 0001 (stack), 0002 (tokens between two services) and the queue and scheduler parts of ADR 0004 and 0008. ADR 0003, 0005, 0006 and 0007 keep their decisions; only the implementation moved. The Laravel code was removed on 2026-12-24; commit `996bcff` is the last one that contains it.
 
 ## Context
 

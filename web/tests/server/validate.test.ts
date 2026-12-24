@@ -94,7 +94,7 @@ describe("email", () => {
     expect(email(value).ok).toBe(false);
   });
 
-  it.each([[".a@example.com"], ["a.@example.com"], ["a..b@example.com"]])("rejects the misplaced dot in %s, as Laravel's email:rfc does", (value) => {
+  it.each([[".a@example.com"], ["a.@example.com"], ["a..b@example.com"]])("rejects the misplaced dot in %s", (value) => {
     expect(email(value).ok).toBe(false);
   });
 });

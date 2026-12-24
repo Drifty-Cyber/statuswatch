@@ -1,6 +1,6 @@
 # ADR 0006: Confirmed incidents and flap suppression
 
-Status: accepted (M3)
+Status: accepted (M3); written for the first, Laravel version, now implemented as described in [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 

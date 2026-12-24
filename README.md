@@ -3,11 +3,12 @@
 An uptime monitor with public status pages. Teams add HTTP, keyword and TCP checks that run every minute. Statuswatch confirms failures before opening an incident, resolves it on recovery, spots flapping monitors, sends email and Slack alerts, and publishes a status page with 90 days of uptime history.
 
 - `web/`: the whole product, one Next.js 16 app (TypeScript): dashboard, status pages, JSON API and check runner, with PostgreSQL as its only dependency
-- `api/`: the earlier Laravel backend, kept for reference and still tested; the web app no longer uses it ([its deploy guide](docs/deploy-render-vercel.md))
-- `infra/`: Docker Compose files and Dockerfiles
+- `infra/`: Docker Compose file and Dockerfile
 - `docs/adr/`: architecture decisions, starting with [ADR 0009](docs/adr/0009-nextjs-supabase.md); [PLAN.md](PLAN.md) has the milestones
 
 To put it online on free plans, follow [docs/deploy-supabase-vercel.md](docs/deploy-supabase-vercel.md).
+
+The first version had a Laravel backend; commit `996bcff` is the last one that contains it.
 
 ## Features
 
@@ -57,7 +58,7 @@ Copy `infra/.env.example` to `infra/.env`, fill in the first block, then:
 docker compose -f infra/docker-compose.yml up --build
 ```
 
-The app is on http://localhost:3102, with a small cron container in place of Supabase's. The Laravel backend has its own file, `infra/docker-compose.laravel.yml`.
+The app is on http://localhost:3102, with a small cron container in place of Supabase's.
 
 ## Tests and checks
 
@@ -69,7 +70,7 @@ npm test
 npm run build
 ```
 
-The tests run against real PostgreSQL in the `statuswatch_next_test` database (`TEST_DATABASE_URL` to change it), in a schema they drop and recreate. Network checks use local fakes, never real sites. The Laravel suite is `php artisan test` in `api/`. CI runs both (`.github/workflows/ci.yml`).
+The tests run against real PostgreSQL in the `statuswatch_next_test` database (`TEST_DATABASE_URL` to change it), in a schema they drop and recreate. Network checks use local fakes, never real sites. CI runs the same checks (`.github/workflows/ci.yml`).
 
 ## Configuration
 
