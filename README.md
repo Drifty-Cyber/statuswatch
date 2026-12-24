@@ -23,6 +23,7 @@ The first version had a Laravel backend; commit `996bcff` is the last one that c
 - **Maintenance windows.** Suppress new incidents for the monitors they cover and show on the status page.
 - **Alerts.** Email and Slack incoming webhooks, one per channel and incident event, with retries. Both are only logged by default (see "Known limits").
 - **Status page.** `/status/<slug>`: overall status, components with 90 daily uptime bars, active and recent incidents, upcoming maintenance.
+- **Landing page.** Static, with an outage simulation that runs only in the browser on sample data (`src/lib/simulation.ts`).
 - **Dashboard.** Counts, 24 hour uptime, open incidents and per-monitor response time charts.
 
 ## Running locally

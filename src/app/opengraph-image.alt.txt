@@ -1,0 +1,1 @@
+Statuswatch: one failed check is not an outage. Below, a row of 90 daily bars with one short bar marking an outage.

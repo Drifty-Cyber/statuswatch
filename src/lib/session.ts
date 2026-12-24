@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-const SESSION_COOKIE = "sw_session";
+export const SESSION_COOKIE = "sw_session";
 const TOKEN_PATTERN = /^[A-Za-z0-9]{64}$/;
 
 /** The API token lives only in an httpOnly cookie (ADR 0009); browser scripts never see it. */
