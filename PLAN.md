@@ -28,7 +28,7 @@ The portfolio goal is to show senior-level handling of scheduling at scale, flap
 
 Later: SSL expiry checks, multi-region probes, SMS and PagerDuty, custom status-page domains, subscriber emails, heartbeat (cron) monitors, API keys.
 
-The data model is in `web/db/migrations`. The hard problems, and how each is solved, are in the [README](README.md) and the [ADRs](docs/adr).
+The data model is in `db/migrations`. The hard problems, and how each is solved, are in the [README](README.md) and the [ADRs](docs/adr).
 
 ## Milestones
 

@@ -1,0 +1,17 @@
+# Never send secrets, certificates, local builds or history to the image build.
+.git
+.github
+.claude
+**/.env*
+env.txt
+*.pem
+*.crt
+*.key
+node_modules
+.next
+coverage
+docs
+infra
+tests
+*.log
+*.tsbuildinfo

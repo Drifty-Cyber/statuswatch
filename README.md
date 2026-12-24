@@ -2,8 +2,12 @@
 
 An uptime monitor with public status pages. Teams add HTTP, keyword and TCP checks that run every minute. Statuswatch confirms failures before opening an incident, resolves it on recovery, spots flapping monitors, sends email and Slack alerts, and publishes a status page with 90 days of uptime history.
 
-- `web/`: the whole product, one Next.js 16 app (TypeScript): dashboard, status pages, JSON API and check runner, with PostgreSQL as its only dependency
-- `infra/`: Docker Compose file and Dockerfile
+One Next.js 16 app (TypeScript) holds the whole product: dashboard, status pages, JSON API and check runner. PostgreSQL is its only dependency.
+
+- `src/app/`: pages, server actions and API routes; `src/server/`: the backend behind them
+- `db/`: migrations and the cron setup for Supabase; `scripts/`: migrate and seed
+- `tests/`: server tests against real PostgreSQL; unit tests sit beside the code in `src/lib/`
+- `infra/`: Docker Compose file and Dockerfile for self-hosting
 - `docs/adr/`: architecture decisions, starting with [ADR 0009](docs/adr/0009-nextjs-supabase.md); [PLAN.md](PLAN.md) has the milestones
 
 To put it online on free plans, follow [docs/deploy-supabase-vercel.md](docs/deploy-supabase-vercel.md).
@@ -17,7 +21,7 @@ The first version had a Laravel backend; commit `996bcff` is the last one that c
 - **Incidents.** A monitor goes down only after N consecutive failures plus an immediate confirmation check, and comes back after M successes. Automatic incidents carry a timeline; admins can also post manual incidents and updates.
 - **Flapping.** Too many state changes within a window marks a monitor as flapping and holds its alerts until it settles.
 - **Maintenance windows.** Suppress new incidents for the monitors they cover and show on the status page.
-- **Alerts.** Email and Slack incoming webhooks, each delivered once per incident event, with retries. Slack is logged by default (see "Stubs").
+- **Alerts.** Email and Slack incoming webhooks, one per channel and incident event, with retries. Both are only logged by default (see "Known limits").
 - **Status page.** `/status/<slug>`: overall status, components with 90 daily uptime bars, active and recent incidents, upcoming maintenance.
 - **Dashboard.** Counts, 24 hour uptime, open incidents and per-monitor response time charts.
 
@@ -27,12 +31,11 @@ Requirements: Node 24 and PostgreSQL 16 or newer.
 
 ```powershell
 psql -U postgres -c "CREATE DATABASE statuswatch_next ENCODING 'UTF8' TEMPLATE template0" -c "CREATE DATABASE statuswatch_next_test ENCODING 'UTF8' TEMPLATE template0"
-cd web
 npm ci
 Copy-Item .env.example .env.local
 ```
 
-Fill in `web/.env.local` (the file explains each value), then:
+Fill in `.env.local` (the file explains each value), then:
 
 ```powershell
 npm run db:migrate
@@ -63,7 +66,6 @@ The app is on http://localhost:3102, with a small cron container in place of Sup
 ## Tests and checks
 
 ```powershell
-cd web
 npm run lint
 npm run typecheck
 npm test
@@ -74,7 +76,7 @@ The tests run against real PostgreSQL in the `statuswatch_next_test` database (`
 
 ## Configuration
 
-Every variable, with where to find it, is in [web/.env.example](web/.env.example). Tuning options that rarely need changing are in [web/src/server/config.ts](web/src/server/config.ts).
+Every variable, with where to find it, is in [.env.example](.env.example). Tuning options that rarely need changing are in [src/server/config.ts](src/server/config.ts).
 
 ## How the hard parts work
 

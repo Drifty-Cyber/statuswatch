@@ -1,11 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build and test output
+/.next/
+/out/
+/build/
+/coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# Settings and secrets. Only the examples are committed.
+.env*
+!.env.example
+env.txt
+
+# Certificates and keys
+*.pem
+*.crt
+*.key
+
+# Logs, editors and local tools
+*.log
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
-*.log
-.env
-
-# Database certificates and private notes kept in this folder
-*.pem
-*.crt
-env.txt
+.claude/

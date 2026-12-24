@@ -20,7 +20,7 @@ Limits checked in the providers' documentation on 2026-12-23:
 
 ## Decisions
 
-**Backend shape.** `web/src/server` holds a framework-free backend with one entry point, `handleApi()`: match the route, authenticate, resolve the organisation, check the role, rate-limit, run the handler. Pages and server actions call it in process; `app/api/[...path]` exposes the same thing as a bearer-token JSON API with the Laravel paths and shapes. There is no second way in, so a page cannot skip a check. The HTTP API never reads the session cookie, so it has no CSRF surface; server actions have Next's origin check.
+**Backend shape.** `src/server` holds a framework-free backend with one entry point, `handleApi()`: match the route, authenticate, resolve the organisation, check the role, rate-limit, run the handler. Pages and server actions call it in process; `app/api/[...path]` exposes the same thing as a bearer-token JSON API with the Laravel paths and shapes. There is no second way in, so a page cannot skip a check. The HTTP API never reads the session cookie, so it has no CSRF surface; server actions have Next's origin check.
 
 **Data access: `pg` with a small tagged template.** The queries that matter (claims, rollups, upserts) are hand-written SQL in either world, so an ORM would add a layer without removing any. Every interpolated value is a bind parameter. Table names are always schema-qualified, because `search_path` is session state and does not survive a transaction pooler. `pg` sends unnamed statements, which transaction pooling supports.
 

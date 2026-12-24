@@ -7,8 +7,8 @@ name: statuswatch
 
 x-app: &app
   build:
-    context: ../web
-    dockerfile: ../infra/web.Dockerfile
+    context: ..
+    dockerfile: infra/Dockerfile
   network_mode: "service:postgres"
   environment: &env
     DATABASE_URL: postgresql://postgres:${DB_PASSWORD:?set DB_PASSWORD in infra/.env}@127.0.0.1:5432/statuswatch
@@ -43,8 +43,8 @@ services:
   migrate:
     <<: *app
     build:
-      context: ../web
-      dockerfile: ../infra/web.Dockerfile
+      context: ..
+      dockerfile: infra/Dockerfile
       target: build
     command: ["npm", "run", "db:migrate"]
     depends_on:
@@ -65,7 +65,7 @@ services:
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
     depends_on: [web]
 
-  # Does what Supabase Cron does in the hosted setup (web/db/supabase-cron.sql).
+  # Does what Supabase Cron does in the hosted setup (db/supabase-cron.sql).
   cron:
     image: alpine:3
     network_mode: "service:postgres"
