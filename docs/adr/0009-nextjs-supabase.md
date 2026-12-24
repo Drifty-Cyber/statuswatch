@@ -56,7 +56,7 @@ The form, the API validation and the dispatcher all enforce 60. Paid plans can s
 - If Vercel or Supabase is down, nothing is checked, and nobody is told. The free plans carry no uptime promise.
 - Alerts are delivered at least once. A function that dies between sending and recording sends again after a minute.
 - Exceeding a Hobby allowance can pause every project on that account. Watch usage in the first week. Hobby is also for personal, non-commercial use only.
-- Projects sharing one Supabase project share its superuser-like `postgres` role: a leak of one app's `DATABASE_URL` exposes the others' schemas. Separate projects, or a role per app, close this.
+- `DATABASE_URL` holds the superuser-like `postgres` role, so a leak exposes the whole Supabase project. Statuswatch has a project of its own (`eu-west-1`), so no other app is affected.
 - While a cron call is queued, its `Authorization` header sits in `net.http_request_queue`, readable by roles that can sign in to the database. The Data API roles cannot.
 - The Free plan has no automatic backups.
 - Alert email addresses are not verified, and registration is open. The hourly limits bound the damage (200 emails per organisation, 10 registrations per address), but do not rule out abuse. Verify addresses before enabling SMTP on a public deployment.

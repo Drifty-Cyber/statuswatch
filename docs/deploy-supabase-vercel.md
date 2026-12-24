@@ -1,23 +1,25 @@
 # Deploying to Supabase and Vercel
 
-One Vercel project (the `web/` folder) and one Supabase project. Decisions and limits are in [ADR 0009](adr/0009-nextjs-supabase.md). Type secrets only into Supabase, Vercel or the gitignored `web/.env.local`.
+One Vercel project (the `web/` folder) and one Supabase project that nothing else uses. Both are in Ireland: Supabase `eu-west-1`, Vercel `dub1`. Decisions and limits are in [ADR 0009](adr/0009-nextjs-supabase.md).
+
+Type secrets only into Supabase, Vercel or the gitignored `web/.env.hosted.local`. Keep hosted values out of `web/.env.local`: local development reads that file and would write to the real database.
 
 Good to know first:
 
 - Vercel's Hobby plan is for personal, non-commercial use, and its monthly allowance (4 CPU hours, 360 GB-hours of memory) is shared by all projects on the account.
-- Supabase's Free plan allows 2 active projects, stops at 500 MB, and has no backups. Several apps can share one project, because each keeps to its own schema. The catch: the `postgres` password then opens all of them.
+- Supabase's Free plan allows 2 active projects, stops at 500 MB, pauses after a week without activity, and has no backups.
 - The shortest check interval is 60 seconds.
 
 ## 1. Supabase
 
-1. Create the project. Choose a region close to where Vercel runs the functions (step 2.2).
+1. Create the project in **West EU (Ireland)**, `eu-west-1`.
 2. Under **Database > Settings > SSL Configuration**, download the certificate.
 3. Under **Connect**, copy two connection strings: **Session pooler** (port 5432) and **Transaction pooler** (port 6543).
-4. In `web/.env.local`, set `DATABASE_ADMIN_URL` to the session pooler string and `DATABASE_CA_CERT` to the certificate text. Leave `DB_SCHEMA=statuswatch`.
+4. In `web/.env.hosted.local`, set `DATABASE_ADMIN_URL` to the session pooler string, `DATABASE_CA_CERT` to the certificate text in double quotes, and `DB_SCHEMA=statuswatch`.
 5. From `web/`, create the tables:
 
    ```powershell
-   npm run db:migrate
+   npx tsx --env-file=.env.hosted.local --conditions=react-server scripts/migrate.ts
    ```
 
    This also locks the schema: row-level security on every table, and no access for Supabase's `anon` and `authenticated` roles.
@@ -26,7 +28,7 @@ Good to know first:
 ## 2. Vercel
 
 1. Import the repository and set **Root Directory** to `web`. The framework is detected; leave the build settings alone.
-2. Under **Settings > Functions**, pick the region nearest the database.
+2. The region needs no setting: [web/vercel.json](../web/vercel.json) puts the functions in Dublin (`dub1`), next to the database. A page makes about seven database round trips one after another, so distance shows. From a computer 125 ms away from the database, pages took 0.4 to 1 second. If the database ever moves, change `regions` with it.
 3. Under **Settings > Environment Variables**, add these for Production:
 
    | Variable | Value |
@@ -53,17 +55,17 @@ If **Deployment Protection** covers production, Supabase cannot reach the app. T
 
 ## 4. Demo data (optional)
 
-In `web/.env.local`, set `DEMO_SEED_IN_PRODUCTION=true` and `DEMO_OWNER_PASSWORD` (16 characters or more), then:
+In `web/.env.hosted.local`, set `DEMO_SEED_IN_PRODUCTION=true` and `DEMO_OWNER_PASSWORD` (16 characters or more), then:
 
 ```powershell
-npm run db:seed
+npx tsx --env-file=.env.hosted.local --conditions=react-server scripts/seed-demo.ts
 ```
 
 Its 90 days of history are simulated. Set `STATUS_PAGE_NOTICE` to say so to visitors.
 
 ## Later
 
-- **Updating:** run `npm run db:migrate` before deploying a version with new files in `web/db/migrations`.
+- **Updating:** run the migration command from step 1.5 before deploying a version with new files in `web/db/migrations`.
 - **Changing `CRON_SECRET`:** change it in Vercel, redeploy, then in Vault. Checks pause in between.
 - **Changing `APP_ENCRYPTION_KEY`** makes saved alert channels unreadable; they have to be added again.
 - **After the first week,** look at Vercel's usage page (active CPU, memory) and Supabase's database size.
