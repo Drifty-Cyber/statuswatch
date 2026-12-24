@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { UptimeBars, StatusDot } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -13,6 +13,7 @@ const getStatusPage = cache(async (slug: string): Promise<StatusPage | null> => 
   const result = await api<{ data: StatusPage }>(apiPath("status", slug), { auth: false });
   if (result.ok) return result.data.data;
   if (result.error.status === 404) return null;
+  if (result.error.status === 429) redirect(`/status/${slug}/busy`);
   throw new Error(`Status API returned ${result.error.status}`);
 });
 

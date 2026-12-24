@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clientIpFrom, normaliseIp } from "@/server/client-ip";
+import { clientIpFrom, normaliseIp, warnAboutSharedLimits } from "@/server/client-ip";
+import * as logging from "@/server/log";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -67,4 +68,25 @@ describe("normaliseIp", () => {
       expect(normaliseIp(ip)).toBe("unknown");
     },
   );
+});
+
+describe("startup warning", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["warns in production without a header", { NODE_ENV: "production" }, 1],
+    ["treats a blank header as none", { NODE_ENV: "production", CLIENT_IP_HEADER: "  " }, 1],
+    ["is quiet with a header", { NODE_ENV: "production", CLIENT_IP_HEADER: "x-client-ip" }, 0],
+    ["is quiet on Vercel", { NODE_ENV: "production", VERCEL: "1" }, 0],
+    ["is quiet in development", { NODE_ENV: "development" }, 0],
+  ])("%s", (_name, env, times) => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+    const log = vi.spyOn(logging, "log").mockImplementation(() => {});
+    warnAboutSharedLimits();
+    expect(log).toHaveBeenCalledTimes(times);
+    if (times > 0) expect(log).toHaveBeenCalledWith("warn", expect.stringContaining("CLIENT_IP_HEADER"));
+  });
 });

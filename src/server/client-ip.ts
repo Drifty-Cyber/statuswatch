@@ -1,5 +1,6 @@
 import "server-only";
 import { isIP } from "node:net";
+import { log } from "./log";
 
 /**
  * The visitor's address for per-IP limits. Only a header the platform is known to overwrite is
@@ -13,6 +14,21 @@ export function clientIpFrom(headers: { get(name: string): string | null }): str
   // The entry nearest to us was added by the trusted proxy; earlier ones came from the client.
   const ip = headers.get(header)?.split(",").at(-1)?.trim() ?? "";
   return normaliseIp(ip);
+}
+
+/** Whether per-IP limits have an address to work with; see clientIpFrom. */
+export function limitsAreShared(): boolean {
+  return !process.env.VERCEL && (process.env.CLIENT_IP_HEADER ?? "").trim() === "";
+}
+
+/** Safe, but one busy visitor can then use up everybody's allowance, so production says it at startup. */
+export function warnAboutSharedLimits(): void {
+  if (process.env.NODE_ENV !== "production" || !limitsAreShared()) return;
+  log(
+    "warn",
+    "CLIENT_IP_HEADER is not set: all visitors share one rate limit (20 sign-ins and 120 status page views a minute in total). " +
+      "Put the app behind a proxy that overwrites a header with the visitor's address, and name that header in CLIENT_IP_HEADER.",
+  );
 }
 
 /** IPv6 users control a whole /64, so limits apply to the /64. */

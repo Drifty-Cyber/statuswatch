@@ -211,5 +211,73 @@ describe("incident lifecycle", () => {
       await record(up(), false, minute(40));
       expect((await getMonitor(id)).is_flapping).toBe(false);
     });
+
+    /** Flapping, then down for good from minute 6. */
+    const flapThenStayDown = async () => {
+      await bounce(0);
+      await bounce(3);
+      await record(bad(), false, minute(6));
+      await record(bad(), true, minute(6));
+      expect(await getMonitor(id)).toMatchObject({ status: "down", is_flapping: true });
+    };
+    const maintain = async (from: number, to: number) => {
+      const [w] = await db.query<{ id: number }>(sql`
+        INSERT INTO ${T.maintenance_windows} (organization_id, title, starts_at, ends_at) VALUES (${org.id}, 'Upgrade', ${minute(from)}, ${minute(to)}) RETURNING id`);
+      await db.exec(sql`INSERT INTO ${T.maintenance_window_monitors} (maintenance_window_id, monitor_id, organization_id) VALUES (${w.id}, ${id}, ${org.id})`);
+    };
+
+    it("sends the down alert it held back once the monitor settles down, exactly once", async () => {
+      await flapThenStayDown();
+      const before = subjects().length;
+      await record(bad(), false, minute(20));
+      expect(subjects()).toHaveLength(before);
+      for (const m of [40, 41, 42]) await record(bad(), false, minute(m));
+      expect((await getMonitor(id)).is_flapping).toBe(false);
+      expect(subjects().slice(before)).toEqual(["[DOWN] Checkout API is down"]);
+      const open = (await incidents()).filter((i) => i.resolved_at === null);
+      expect(open).toHaveLength(1);
+      expect(await count("alert_deliveries", sql`incident_id = ${open[0].id} AND event = 'opened'`)).toBe(1);
+      // Alerts work normally again.
+      await record(up(), false, minute(50));
+      expect(subjects().slice(before)).toEqual(["[DOWN] Checkout API is down", "[RESOLVED] Checkout API is down"]);
+    });
+
+    it("sends the down alert when the change that tipped it into flapping was the final one", async () => {
+      await db.exec(sql`INSERT INTO ${T.state_changes} (monitor_id, organization_id, from_status, to_status, changed_at)
+        SELECT ${id}::bigint, ${org.id}::bigint, 'up', 'down', ${minute(-1)}::timestamptz FROM generate_series(1, 3)`);
+      await record(bad(), false, minute(0));
+      await record(bad(), true, minute(0));
+      expect(subjects()).toEqual(["[FLAPPING] Checkout API is down"]);
+      await record(bad(), false, minute(31));
+      await record(bad(), false, minute(32));
+      expect(subjects()).toEqual(["[FLAPPING] Checkout API is down", "[DOWN] Checkout API is down"]);
+    });
+
+    it("says so once when it settles up after a flapping alert", async () => {
+      for (const m of [0, 3, 6]) await bounce(m);
+      const before = subjects().length;
+      expect(subjects().at(-1)).toContain("[FLAPPING]");
+      for (const m of [40, 41]) await record(up(), false, minute(m));
+      expect(subjects().slice(before)).toEqual(["[RESOLVED] Checkout API is down"]);
+    });
+
+    it("keeps quiet during maintenance and reports what is still true afterwards", async () => {
+      await flapThenStayDown();
+      await maintain(30, 60);
+      const before = subjects().length;
+      for (const m of [40, 50, 59]) await record(bad(), false, minute(m));
+      expect(subjects()).toHaveLength(before);
+      for (const m of [60, 61]) await record(bad(), false, minute(m));
+      expect(subjects().slice(before)).toEqual(["[DOWN] Checkout API is down"]);
+    });
+
+    it("says nothing about an incident somebody already resolved by hand", async () => {
+      await flapThenStayDown();
+      await db.exec(sql`UPDATE ${T.incidents} SET resolved_at = ${minute(8)}, status = 'resolved' WHERE resolved_at IS NULL`);
+      const before = subjects().length;
+      await record(bad(), false, minute(40));
+      expect(subjects()).toHaveLength(before);
+      expect((await getMonitor(id)).is_flapping).toBe(false);
+    });
   });
 });

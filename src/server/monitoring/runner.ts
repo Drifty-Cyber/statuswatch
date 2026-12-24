@@ -6,7 +6,7 @@ import { log, report } from "../log";
 import type { ProbeTarget } from "../net/prober";
 import type { Services } from "../services";
 import { sql } from "../sql";
-import { claimConfirmation, claimConfirmations, claimDue, claimOne, inFlight } from "./dispatcher";
+import { anyUnclaimed, claimConfirmation, claimConfirmations, claimDue, claimOne, inFlight } from "./dispatcher";
 import { recordResult, type Recorded } from "./result-processor";
 import { tickTime } from "./slots";
 
@@ -86,6 +86,9 @@ export async function tick(services: Services, now = new Date()): Promise<TickRe
     let idle = 0;
     let refill: Promise<void> | null = null;
     let drained = false;
+    let active = 0;
+    let finished = 0;
+    let onFinish: (() => void) | null = null;
 
     // Claims no more than the idle workers can start at once, so a claim never waits in a queue.
     const claimMore = async () => {
@@ -93,6 +96,7 @@ export async function tick(services: Services, now = new Date()): Promise<TickRe
         drained = true;
         return;
       }
+      const finishedBefore = finished;
       // At most half for owed confirmations, so a pile of them cannot stop the regular checks.
       const owed = await claimConfirmations(db, new Date(), Math.ceil(idle / 2));
       for (const claim of owed) queue.push({ ...claim, scheduledFor: null, confirmation: true });
@@ -104,7 +108,15 @@ export async function tick(services: Services, now = new Date()): Promise<TickRe
         result.maxLagMs = Math.max(result.maxLagMs, dueAt.getTime() - row.scheduled_for.getTime());
         queue.push({ id: row.id, lease: row.lease, scheduledFor: row.scheduled_for, confirmation: false });
       }
-      if (owed.length + rows.length === 0) drained = true;
+      if (owed.length + rows.length > 0) return;
+
+      // Nothing to claim. If checks are still due, their organisations are running their full share:
+      // wait for one of our checks to end, which frees a place, instead of asking again and again.
+      // With none of ours running, another instance holds those places, and it will use them.
+      if (result.claimed >= checks.maxPerTick || !(await anyUnclaimed(db, dueAt, new Date()))) drained = true;
+      else if (finished !== finishedBefore) return; // One ended meanwhile: try again now.
+      else if (active === 0) drained = true;
+      else await new Promise<void>((resolve) => (onFinish = resolve));
     };
 
     const worker = async () => {
@@ -121,6 +133,7 @@ export async function tick(services: Services, now = new Date()): Promise<TickRe
         }
         const work = queue.shift();
         if (!work) return;
+        active++;
         try {
           // Awaited first: "+= await" would read the old total before the other workers added theirs.
           const probes = await checkAndConfirm(services, work, confirmUntil);
@@ -128,6 +141,11 @@ export async function tick(services: Services, now = new Date()): Promise<TickRe
         } catch (error) {
           result.errors++;
           report(error, `check of monitor ${work.id}`);
+        } finally {
+          active--;
+          finished++;
+          onFinish?.();
+          onFinish = null;
         }
       }
     };

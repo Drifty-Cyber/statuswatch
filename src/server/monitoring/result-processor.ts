@@ -150,7 +150,8 @@ async function resolveIncident(db: TenantDb, m: MonitorState, at: Date, result: 
 
 /**
  * Nagios-style flap detection over a time window. Once flapping, open and resolve alerts
- * are suppressed until the monitor is quiet for a full window.
+ * are suppressed until the monitor is quiet for a full window. Then the state it settled in is
+ * announced, because the alerts that would have said so were held back.
  */
 async function applyFlapping(db: TenantDb, m: MonitorState, at: Date, events: Event[]): Promise<Event[]> {
   const { threshold, windowMinutes } = config().flapping;
@@ -169,10 +170,27 @@ async function applyFlapping(db: TenantDb, m: MonitorState, at: Date, events: Ev
   }
 
   if (m.is_flapping) {
-    if (changes === 0) m.is_flapping = false;
     // Still flapping: keep the timeline, drop the noise.
-    return m.is_flapping ? [] : events;
+    if (changes > 0) return [];
+    const settled = await settledEvent(db, m);
+    // Maintenance keeps alerts quiet. The flag stays until it ends, so the news is late, not lost.
+    if (settled.length > 0 && (await inMaintenance(db, m.id, at))) return [];
+    m.is_flapping = false;
+    return settled;
   }
 
   return events;
+}
+
+/**
+ * What to say once flapping ends: the incident still open, or the end of the last one. The unique
+ * index on deliveries drops it for every channel that already had this alert.
+ */
+async function settledEvent(db: TenantDb, m: MonitorState): Promise<Event[]> {
+  const [last] = await db.query<{ id: number; status: string; open: boolean }>(sql`
+    SELECT id, status, resolved_at IS NULL AS open FROM ${T.incidents}
+    WHERE organization_id = ${db.org} AND monitor_id = ${m.id} AND source = 'auto' ORDER BY id DESC LIMIT 1`);
+  // An open incident with the monitor up, or the reverse, was settled by hand: nothing to add.
+  if (!last || last.open !== (m.status === "down")) return [];
+  return [{ event: last.open ? "opened" : "resolved", incidentId: last.id, incidentStatus: last.status }];
 }

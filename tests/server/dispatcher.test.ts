@@ -235,6 +235,80 @@ describe("tick", () => {
     expect(await count("monitors", sql`next_check_at < ${new Date()}`)).toBe(8);
   });
 
+  /** Probes that take a while, with a record of how many of each organisation ran at once. */
+  const slowProbes = (ms: number) => {
+    const running = new Map<string, number>();
+    const peak = new Map<string, number>();
+    services.prober.probe = async (target): Promise<ProbeResult> => {
+      const org = String((target as unknown as { organization_id: number }).organization_id);
+      running.set(org, (running.get(org) ?? 0) + 1);
+      peak.set(org, Math.max(peak.get(org) ?? 0, running.get(org)!));
+      await new Promise((r) => setTimeout(r, ms));
+      running.set(org, running.get(org)! - 1);
+      return up();
+    };
+    return peak;
+  };
+
+  it("checks everything of an organisation that is over its share, without exceeding the share", async () => {
+    overrideConfig({ checks: { concurrency: 10, maxPerOrg: 4 } });
+    await many(15);
+    await many(3);
+    const peak = slowProbes(60);
+    expect(await tick(services)).toMatchObject({ claimed: 18, probes: 18, errors: 0 });
+    expect(await count("check_results")).toBe(18);
+    expect([...peak.values()].sort()).toEqual([3, 4]);
+  });
+
+  it("works through owed confirmations over the organisation's share", async () => {
+    overrideConfig({ checks: { concurrency: 10, maxPerOrg: 4 } });
+    await many(9, { status: "up", confirm_due_at: new Date(Date.now() - 90_000), next_check_at: new Date(Date.now() + 60_000) });
+    slowProbes(40);
+    await tick(services);
+    expect(await count("monitors", sql`confirm_due_at IS NOT NULL`)).toBe(0);
+  });
+
+  it("asks the database again only when a check has finished", async () => {
+    overrideConfig({ checks: { concurrency: 10, maxPerOrg: 2 } });
+    await many(6);
+    slowProbes(300);
+    let claims = 0;
+    const counting = new Proxy(db, {
+      get(target, key) {
+        const value = Reflect.get(target, key);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          if (key === "query" && JSON.stringify(args[0]).includes("SKIP LOCKED")) claims++;
+          return value.apply(target, args);
+        };
+      },
+    });
+    expect((await tick({ ...services, db: counting })).claimed).toBe(6);
+    // Two statements (confirmations, due checks) per claim: one claim to begin with, then at most
+    // two for each finished check, plus the alert sender's own.
+    expect(claims).toBeGreaterThan(0);
+    expect(claims).toBeLessThanOrEqual(2 * (1 + 2 * 6) + 2);
+  });
+
+  it("ends at once when another instance holds an organisation's whole share", async () => {
+    overrideConfig({ checks: { maxPerOrg: 3 } });
+    const org = await createOrg();
+    for (let i = 0; i < 3; i++) await createMonitor(org.id, { claimed_until: new Date(Date.now() + 60_000), next_check_at: new Date(Date.now() + 60_000) });
+    for (let i = 0; i < 2; i++) await createMonitor(org.id, { next_check_at: new Date(Date.now() - 120_000) });
+    const started = Date.now();
+    expect((await tick(services)).claimed).toBe(0);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it("stops at the budget even with an organisation over its share", async () => {
+    overrideConfig({ checks: { concurrency: 5, maxPerOrg: 2, startBudgetMs: 250 } });
+    await many(10);
+    slowProbes(200);
+    const { claimed } = await tick(services);
+    expect(claimed).toBeGreaterThan(2);
+    expect(claimed).toBeLessThan(10);
+  });
+
   it("caps how many checks one tick claims", async () => {
     overrideConfig({ checks: { maxPerTick: 3 } });
     await many(5);

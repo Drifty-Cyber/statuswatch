@@ -64,6 +64,8 @@ docker compose -f infra/docker-compose.yml up --build
 
 The app is on http://localhost:3102, with a small cron container in place of Supabase's.
 
+**Hosting it another way?** Set `CLIENT_IP_HEADER`. Rate limits are per visitor address, and the app only believes an address from a header your own proxy overwrites (`infra/Caddyfile` shows one). Without it all visitors share one allowance, 20 sign-ins and 120 status page views a minute in total, so one script can lock everybody out. The app never falls back to `X-Forwarded-For`, which anyone can forge, and logs a warning at startup instead. Vercel and the Compose file need nothing.
+
 ## Tests and checks
 
 ```powershell

@@ -21,7 +21,9 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 
   const result = await api<TokenResponse>("/auth/login", { method: "POST", body: { email, password }, auth: false });
   if (!result.ok) {
-    return { error: result.error.status === 429 ? result.error.message : "Email or password is incorrect." };
+    // Only a refused sign-in blames the password; a limit or a fault of ours says so.
+    const ours = result.error.status === 429 || result.error.status >= 500;
+    return { error: ours ? result.error.message : "Email or password is incorrect." };
   }
 
   await setSession(result.data.token, result.data.expires_at);

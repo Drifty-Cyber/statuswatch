@@ -91,6 +91,19 @@ export async function claimConfirmation(db: Db, id: number, now: Date): Promise<
   return claimed ?? null;
 }
 
+/**
+ * Whether any check is due and free, or any confirmation owed. After an empty claim this tells
+ * "nothing left" from "left, but its organisation is already running its full share".
+ */
+export async function anyUnclaimed(db: Db, dueAt: Date, now: Date): Promise<boolean> {
+  const rows = await db.query(sql`
+    SELECT 1 FROM ${T.monitors} WHERE is_paused = false AND (
+      (next_check_at <= ${ms(dueAt)} AND (claimed_until IS NULL OR claimed_until < ${ms(now)}))
+      OR (confirm_due_at IS NOT NULL AND (confirm_claimed_until IS NULL OR confirm_claimed_until < ${ms(now)}))
+    ) LIMIT 1`);
+  return rows.length > 0;
+}
+
 /** Checks running now across every instance; the tick claims nothing while there are too many. */
 export async function inFlight(db: Db, now: Date): Promise<number> {
   const [row] = await db.query<{ n: number }>(sql`SELECT count(*) AS n FROM ${T.monitors} WHERE claimed_until > ${ms(now)}`);

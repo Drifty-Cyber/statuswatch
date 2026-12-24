@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { handleApi } from "@/server/api";
 import { clientIpFrom } from "@/server/client-ip";
+import { busyPath } from "./busy";
 import { readSession } from "./session";
 
 export type ApiError = {
@@ -58,12 +59,14 @@ export async function api<T>(path: string, options: Options = {}): Promise<ApiRe
 }
 
 /**
- * For pages: unwraps { data } and handles the common failures (sign-in expired, not found).
+ * For pages: unwraps { data } and handles the common failures (sign-in expired,
+ * not found, too many requests). Only a 401 ever leads to the sign-in page.
  */
 export async function load<T>(path: string, next = "/app"): Promise<T | null> {
   const result = await api<{ data: T }>(path);
   if (result.ok) return result.data.data;
   if (result.error.status === 401) redirect(`/login?next=${encodeURIComponent(next)}`);
+  if (result.error.status === 429) redirect(busyPath(next));
   if (result.error.status === 404 || result.error.status === 403) return null;
   throw new Error(`API ${path} returned ${result.error.status}`);
 }
