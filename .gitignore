@@ -4,3 +4,8 @@ Thumbs.db
 .vscode/
 *.log
 .env
+
+# Database certificates and private notes kept in this folder
+*.pem
+*.crt
+env.txt
