@@ -1,6 +1,6 @@
 # ADR 0005: SSRF guard for monitor targets
 
-Status: accepted (M1)
+Status: accepted (M1); written for the first, Laravel version, now implemented as described in [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 

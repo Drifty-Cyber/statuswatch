@@ -1,15 +1,17 @@
-# Context for infra/render/Dockerfile (repository root). Never send secrets or local builds.
+# Never send secrets, certificates, local builds or history to the image build.
 .git
-**/.env
-**/.env.*
-!**/.env.example
-api/vendor
-api/node_modules
-api/storage/logs/*
-api/storage/framework/cache/*
-api/storage/framework/sessions/*
-api/storage/framework/views/*
-api/bootstrap/cache/*.php
-web
+.github
+.claude
+**/.env*
+env.txt
+*.pem
+*.crt
+*.key
+node_modules
+.next
+coverage
 docs
-api/tests
+infra
+tests
+*.log
+*.tsbuildinfo

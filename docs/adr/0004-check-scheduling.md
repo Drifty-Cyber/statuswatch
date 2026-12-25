@@ -1,6 +1,6 @@
 # ADR 0004: Slot-based check scheduling with claims, jitter and back-pressure
 
-Status: accepted (M2)
+Status: accepted (M2); the slot arithmetic still applies, the queue and scheduler are superseded by [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 

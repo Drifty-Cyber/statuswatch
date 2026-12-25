@@ -1,6 +1,6 @@
 # ADR 0008: Idempotent alert deliveries through the queue
 
-Status: accepted (M3)
+Status: accepted (M3); the unique deliveries still apply, the queue is superseded by [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 

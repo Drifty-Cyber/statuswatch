@@ -1,6 +1,6 @@
 # ADR 0001: Same stack and layout as Gatepass
 
-Status: accepted (M0)
+Status: superseded by [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 

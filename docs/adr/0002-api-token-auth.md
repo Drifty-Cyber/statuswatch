@@ -1,6 +1,6 @@
 # ADR 0002: Bearer tokens from the API, held server-side by the web app
 
-Status: accepted (M0)
+Status: superseded by [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 

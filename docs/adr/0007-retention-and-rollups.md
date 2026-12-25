@@ -1,6 +1,6 @@
 # ADR 0007: Raw results for 7 days, hourly for 90, daily for 400
 
-Status: accepted (M2)
+Status: accepted (M2); written for the first, Laravel version, now implemented as described in [ADR 0009](0009-nextjs-supabase.md)
 
 ## Context
 
